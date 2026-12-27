@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kommunal xərclər</title>
+<meta name="claude:search" content="Kommunal ödənişlərin sadə izləmə tətbiqi. Tarix, xərc növü, ödəniş üsulu və məbləğ yazılır, gün, ay, rüb, il və tarix aralığı üzrə tarixçə və statistika görünür. Utility bill tracker.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f3f6f7;--card:#fff;--ink:#14272e;--mute:#5a6f77;--line:#d3dee2;--acc:#0b6e7d;--on:#fff;--bar:#e0a02b;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1a1e;--card:#18272d;--ink:#e8f0f2;--mute:#97adb5;--line:#2c3f47;--acc:#4fc0cf;--on:#06262c;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1a1e;--card:#18272d;--ink:#e8f0f2;--mute:#97adb5;--line:#2c3f47;--acc:#4fc0cf;--on:#06262c;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:12px}
+nav,.row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+nav button{flex:1}
+button,input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}
+button{cursor:pointer}
+button.on,button.main{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--bar);outline-offset:1px}
+label{display:block;margin-bottom:10px;color:var(--mute);font-size:14px}
+label input,label select,textarea{display:block;width:100%;margin-top:4px;font-size:16px;color:var(--ink)}
+.total{font-size:40px;font-weight:700;font-variant-numeric:tabular-nums;margin:8px 0}
+h2{font-size:16px;margin:18px 0 8px}
+.b{margin-bottom:8px;font-size:14px}
+.b div,.it{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.b i{display:block;height:8px;background:var(--bar);border-radius:4px;margin-top:3px}
+.it{background:var(--card);border-bottom:1px solid var(--line);padding:8px}
+.it small{display:block;color:var(--mute)}
+.it button{padding:6px 9px}
+p{color:var(--mute)}
+</style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b6e7d">
+</head>
+<body>
+<main>
+<nav id="nav"></nav>
+<div id="view"></div>
+<p id="msg" role="status"></p>
+</main>
+<script>
+const KEY='kommunal-v1',$=id=>document.getElementById(id);
+let db={items:[],types:['İşıq','Qaz','Su','İnternet','Telefon','Zibil','Mənzil təmiri'],ways:['m10','Birbank','Terminal','Nağd']},locked=false;
+try{const s=localStorage.getItem(KEY);if(s){const d=JSON.parse(s);if(!valid(d))throw 0;db=d}}catch(e){locked=true}
+function valid(d){return d&&Array.isArray(d.items)&&Array.isArray(d.types)&&Array.isArray(d.ways)&&d.items.every(x=>x&&/^\d{4}-\d\d-\d\d$/.test(x.d)&&Number.isFinite(x.a))}
+function save(){if(locked)return false;try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){say('Yadda saxlanmadı. Brauzerin yaddaş icazəsini yoxlayın.');return false}}
+const say=t=>$('msg').textContent=t;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const money=c=>(c/100).toFixed(2)+' ₼';
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const MON=['Yanvar','Fevral','Mart','Aprel','May','İyun','İyul','Avqust','Sentyabr','Oktyabr','Noyabr','Dekabr'];
+let tab='add',per='Ay',cur=new Date(),from=iso(new Date(new Date().getFullYear(),0,1)),to=iso(new Date()),ft='',fw='',edit=null,del=null;
+const opts=(a,sel)=>a.map(x=>`<option${x===sel?' selected':''}>${esc(x)}</option>`).join('');
+function range(){const y=cur.getFullYear(),m=cur.getMonth(),q=Math.floor(m/3);
+if(per==='Gün')return[iso(cur),iso(cur),iso(cur)];
+if(per==='Ay')return[iso(new Date(y,m,1)),iso(new Date(y,m+1,0)),MON[m]+' '+y];
+if(per==='Rüb')return[iso(new Date(y,q*3,1)),iso(new Date(y,q*3+3,0)),`${y}, ${q+1}-ci rüb`];
+if(per==='İl')return[y+'-01-01',y+'-12-31',String(y)];
+if(per==='Aralıq')return[from,to,''];
+return['0000','9999','']}
+function step(n){const y=cur.getFullYear(),m=cur.getMonth();
+cur=per==='Gün'?new Date(y,m,cur.getDate()+n):per==='Ay'?new Date(y,m+n,1):per==='Rüb'?new Date(y,m+3*n,1):new Date(y+n,m,1);render()}
+function bars(title,key){const s={};list.forEach(x=>{const k=key(x);s[k]=(s[k]||0)+x.a});const e=Object.entries(s);if(!e.length)return'';
+const max=Math.max(...e.map(v=>v[1]));return`<h2>${title}</h2>`+e.sort((a,b)=>/^\d/.test(a[0])?a[0].localeCompare(b[0]):b[1]-a[1]).map(([k,v])=>`<div class="b"><div><span>${esc(k)}</span><span>${money(v)}</span></div><i style="width:${v/max*100}%"></i></div>`).join('')}
+let list=[];
+function render(){del=null;
+$('nav').innerHTML=[['add','Əlavə et'],['stat','Statistika'],['set','Ayarlar']].map(([k,n])=>`<button data-tab="${k}" class="${tab===k?'on':''}">${n}</button>`).join('');
+const v=$('view');
+if(tab==='add'){const x=db.items.find(i=>i.id===edit)||{d:iso(new Date()),t:db.types[0],w:db.ways[0]};
+v.innerHTML=`<label>Tarix<input id="d" type="date" value="${esc(x.d)}"></label><label>Xərc növü<select id="t">${opts([...new Set([...db.types,x.t])],x.t)}</select></label><label>Ödəniş üsulu<select id="w">${opts([...new Set([...db.ways,x.w])],x.w)}</select></label><label>Məbləğ, ₼<input id="a" inputmode="decimal" value="${x.a?(x.a/100).toFixed(2):''}" placeholder="0.00"></label><button class="main" data-act="add" style="width:100%">${edit?'Dəyişikliyi saxla':'Ödənişi əlavə et'}</button>`}
+else if(tab==='stat'){const[a,b,name]=range();
+list=db.items.filter(x=>x.d>=a&&x.d<=b&&(!ft||x.t===ft)&&(!fw||x.w===fw)).sort((p,q)=>q.d.localeCompare(p.d));
+const all=k=>[...new Set([...db[k==='t'?'types':'ways'],...db.items.map(i=>i[k])])];
+let h=`<div class="row">${['Gün','Ay','Rüb','İl','İllər','Aralıq'].map(p=>`<button data-per="${p}" class="${per===p?'on':''}">${p}</button>`).join('')}</div>`;
+if(per==='Aralıq')h+=`<div class="row"><input type="date" id="from" aria-label="Başlanğıc" value="${from}"><input type="date" id="to" aria-label="Son" value="${to}"></div>`;
+else if(per!=='İllər')h+=`<div class="row it"><button data-step="-1" aria-label="Əvvəlki">‹</button><b>${name}</b><button data-step="1" aria-label="Sonrakı">›</button></div>`;
+h+=`<div class="row"><select id="ft"><option value="">Bütün növlər</option>${opts(all('t'),ft)}</select><select id="fw"><option value="">Bütün üsullar</option>${opts(all('w'),fw)}</select></div><div class="total">${money(list.reduce((s,x)=>s+x.a,0))}</div>`;
+if(!list.length)h+='<p>Bu dövrdə ödəniş yoxdur.</p>';
+h+=bars('Xərc növü üzrə',x=>x.t)+bars('Ödəniş üsulu üzrə',x=>x.w);
+if(per==='İllər')h+=bars('İllər üzrə',x=>x.d.slice(0,4));
+else if(per!=='Gün')h+=bars(per==='Ay'?'Günlər üzrə':'Aylar üzrə',x=>x.d.slice(0,per==='Ay'?10:7));
+if(list.length)h+='<h2>Tarixçə</h2>'+list.map(x=>`<div class="it"><span>${esc(x.t)}<small>${x.d}, ${esc(x.w)}</small></span><span>${money(x.a)} <button data-edit="${esc(x.id)}" aria-label="Düzəlt">✎</button> <button data-del="${esc(x.id)}" aria-label="Sil">✕</button></span></div>`).join('');
+v.innerHTML=h}
+else v.innerHTML=[['types','Xərc növləri'],['ways','Ödəniş üsulları']].map(([k,n])=>`<h2>${n}</h2>${db[k].map((x,i)=>`<div class="it"><span>${esc(x)}</span><button data-rm="${k}:${i}" aria-label="Siyahıdan çıxar">✕</button></div>`).join('')}<div class="row"><input id="new-${k}" placeholder="Yeni ad"><button data-new="${k}">Əlavə et</button></div>`).join('')+`<h2>Ehtiyat nüsxə</h2><p>Mətni kopyalayıb özünüzə göndərin. Bərpa üçün həmin mətni bura yapışdırın.</p><textarea id="bk" rows="4"></textarea><div class="row"><button data-act="exp">Nüsxəni göstər</button><button data-act="imp">Mətndən bərpa et</button></div>`}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const s=b.dataset;say('');
+if(s.tab){tab=s.tab;edit=null}else if(s.per)per=s.per;else if(s.step)return step(+s.step);
+else if(s.edit){edit=s.edit;tab='add'}
+else if(s.del){if(del!==b){del=b;b.textContent='Silinsin?';return}db.items=db.items.filter(x=>x.id!==s.del);save()}
+else if(s.rm){const[k,i]=s.rm.split(':');if(db[k].length<2)return say('Siyahıda ən azı bir ad qalmalıdır.');db[k].splice(+i,1);save()}
+else if(s.new){const n=$('new-'+s.new).value.trim();if(!n||db[s.new].includes(n))return say('Yeni, təkrarlanmayan ad yazın.');db[s.new].push(n);save()}
+else if(s.act==='add'){const a=Math.round(parseFloat($('a').value.replace(',','.'))*100),d=$('d').value;if(!d||!(a>0))return say('Tarixi və sıfırdan böyük məbləği yazın.');
+const x={id:edit||Date.now()+'-'+Math.random().toString(36).slice(2,6),d,t:$('t').value,w:$('w').value,a};
+db.items=db.items.filter(i=>i.id!==x.id).concat(x);const ok=save();edit=null;render();if(ok)say('Əlavə olundu: '+x.t+', '+money(a));return}
+else if(s.act==='exp'){$('bk').value=JSON.stringify(db);$('bk').select();return}
+else if(s.act==='imp'){try{const d=JSON.parse($('bk').value);if(!valid(d))throw 0;if(del!==b){del=b;b.textContent='Hazırkı məlumat əvəz olunsun?';return}db=d;locked=false;save();say('Bərpa olundu.')}catch(x){return say('Mətn düzgün nüsxə deyil.')}}
+render()});
+document.addEventListener('change',e=>{const{id,value}=e.target;if(id==='ft')ft=value;else if(id==='fw')fw=value;else if(id==='from'&&value)from=value;else if(id==='to'&&value)to=value;else return;render()});
+render();
+if(locked)say('Yaddaşdakı məlumat oxunmadı, ona görə yeni yazılar saxlanmayacaq.');
+</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script>
+</body>
+</html>
